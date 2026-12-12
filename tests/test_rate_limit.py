@@ -43,10 +43,12 @@ def test_username_case_does_not_bypass_limit(client, app):
     assert _api_login(client, username="CARLA").status_code == 429
 
 
-def test_web_login_blocked_shows_message(client, app):
+def test_web_login_blocked_shows_message(client, app, csrf):
     for _ in range(app.state.settings.login_max_attempts):
-        assert client.post("/login", data={"username": "alice", "password": "errada"}).status_code == 401
-    r = client.post("/login", data={"username": "alice", "password": PASSWORD}, follow_redirects=False)
+        r = client.post("/login", data={"username": "alice", "password": "errada", "csrf_token": csrf()})
+        assert r.status_code == 401
+    r = client.post("/login", data={"username": "alice", "password": PASSWORD, "csrf_token": csrf()},
+                    follow_redirects=False)
     assert r.status_code == 429
     assert "Muitas tentativas" in r.text
     assert "access_token" not in client.cookies

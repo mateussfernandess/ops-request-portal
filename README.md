@@ -204,7 +204,6 @@ ops-request-portal/
 ## 🧭 Próximos passos
 
 - [ ] Migrações com Alembic e suporte a PostgreSQL (triggers equivalentes em PL/pgSQL).
-- [ ] Token CSRF explícito nos formulários e rate limiting no login.
 - [ ] Janela de mudança (início/fim), categorias (padrão/normal/emergencial) e aprovação múltipla para risco alto.
 - [ ] Ancoragem periódica do último hash da auditoria em armazenamento externo (WORM) para detectar truncamento da cauda.
 - [ ] Notificações (e-mail/webhook) a cada transição.
