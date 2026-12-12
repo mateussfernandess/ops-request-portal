@@ -15,7 +15,7 @@
     {% if user.role == "admin" %}<a href="/audit">Auditoria</a>{% endif %}
     <a href="/docs">API</a>
     <span class="who">{{ user.full_name }} <span class="badge role">{{ ROLE_LABELS[user.role] }}</span></span>
-    <form method="post" action="/logout" class="inline"><button class="link">Sair</button></form>
+    <form method="post" action="/logout" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="link">Sair</button></form>
   </nav>
   {% endif %}
 </header>

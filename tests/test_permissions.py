@@ -64,6 +64,6 @@ def test_admin_only_endpoints(client, auth):
         assert client.get(path, headers=auth("erin")).status_code == 200
 
 
-def test_web_audit_page_admin_only(client):
-    client.post("/login", data={"username": "carla", "password": "senha-de-teste"})
+def test_web_audit_page_admin_only(client, web_login):
+    web_login("carla")
     assert client.get("/audit").status_code == 403

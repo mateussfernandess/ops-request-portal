@@ -195,7 +195,8 @@ ops-request-portal/
 - Nenhum segredo no código: `OPS_SECRET_KEY` vem do ambiente (sem ela, uma chave aleatória efêmera é gerada com aviso).
 - Erros de visibilidade retornam `404` (não `403`) para não revelar a existência de pedidos alheios.
 - Transições que falham não geram evento de auditoria; transições válidas gravam estado + evento na mesma transação.
-- Cookie de sessão `HttpOnly` + `SameSite=Strict` (mitiga CSRF nos formulários); `Secure` configurável via `OPS_COOKIE_SECURE`.
+- Cookie de sessão `HttpOnly` + `SameSite=Strict`; `Secure` configurável via `OPS_COOKIE_SECURE`.
+- **Token CSRF** (double-submit cookie) em todos os formulários web (`/login`, `/logout`, criação e transições): cada página define o cookie `csrf_token` e repete o valor num campo oculto; `POST` sem o campo ou com valor diferente do cookie retorna `403`. A API JSON não usa cookie (só `Bearer`), por isso não precisa do token.
 
 ---
 
