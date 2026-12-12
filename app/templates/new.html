@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card">
+  <h1>Novo change request</h1>
+  {% if error %}<p class="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/requests/new">
+    <label>Título <input name="title" required minlength="3" maxlength="200"></label>
+    <label>Sistema afetado <input name="system" required minlength="2" maxlength="100" placeholder="ex.: gateway-pagamentos-demo"></label>
+    <label>Risco
+      <select name="risk">{% for k, v in RISK_LABELS.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+    </label>
+    <label>Descrição / plano de rollback <textarea name="description" rows="5" maxlength="5000"></textarea></label>
+    <button>Criar rascunho</button>
+  </form>
+</section>
+{% endblock %}

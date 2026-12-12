@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block content %}
+<a href="/" class="muted">&larr; voltar</a>
+<section class="card">
+  <div class="row">
+    <h1>#{{ cr.id }} · {{ cr.title }}</h1>
+    <span class="badge big st-{{ cr.status }}">{{ STATUS_LABELS[cr.status] }}</span>
+  </div>
+  <dl class="grid">
+    <dt>Sistema</dt><dd>{{ cr.system }}</dd>
+    <dt>Risco</dt><dd><span class="badge risk-{{ cr.risk }}">{{ RISK_LABELS[cr.risk] }}</span></dd>
+    <dt>Solicitante</dt><dd>{{ cr.requester.full_name }}</dd>
+    <dt>Decidido por</dt><dd>{{ cr.decided_by.full_name if cr.decided_by else "—" }}</dd>
+    <dt>Criado em</dt><dd>{{ cr.created_at }}</dd>
+  </dl>
+  <p class="desc">{{ cr.description or "Sem descrição." }}</p>
+</section>
+
+<section class="card">
+  <h2>Ações disponíveis</h2>
+  {% if error %}<p class="alert">{{ error }}</p>{% endif %}
+  {% if actions %}
+  <form method="post" action="/requests/{{ cr.id }}/transition">
+    <label>Comentário (obrigatório para rejeição) <textarea name="comment" rows="2" maxlength="2000"></textarea></label>
+    <div class="actions">
+      {% for t in actions %}<button name="action" value="{{ t.action }}" class="act-{{ t.action }}">{{ t.label }}</button>{% endfor %}
+    </div>
+  </form>
+  {% else %}
+  <p class="muted">Nenhuma ação disponível para você neste status.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Trilha de auditoria</h2>
+  {% include "_events.html" %}
+</section>
+{% endblock %}

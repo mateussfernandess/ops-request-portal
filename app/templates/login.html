@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card narrow">
+  <h1>Entrar</h1>
+  {% if error %}<p class="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/login">
+    <label>Usuário <input name="username" required autofocus></label>
+    <label>Senha <input name="password" type="password" required></label>
+    <button>Entrar</button>
+  </form>
+  <p class="hint">Usuários de demonstração são criados por <code>python -m scripts.seed</code> (veja o README).</p>
+</section>
+{% endblock %}

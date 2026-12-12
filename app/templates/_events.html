@@ -1,0 +1,17 @@
+<table class="audit">
+  <thead><tr><th>Evento</th>{% if show_request %}<th>Pedido</th>{% endif %}<th>Quando (UTC)</th><th>Quem</th><th>Ação</th><th>De → Para</th><th>Comentário</th><th>Hash</th></tr></thead>
+  <tbody>
+  {% for e in events %}
+  <tr>
+    <td>{{ e.id }}</td>
+    {% if show_request %}<td><a href="/requests/{{ e.request_id }}">#{{ e.request_id }}</a></td>{% endif %}
+    <td class="muted">{{ e.created_at[:19].replace("T", " ") }}</td>
+    <td>{{ e.actor.full_name }}</td>
+    <td><code>{{ e.action }}</code></td>
+    <td>{{ STATUS_LABELS[e.from_status] if e.from_status else "∅" }} → {{ STATUS_LABELS[e.to_status] if e.to_status else "∅" }}</td>
+    <td>{{ e.comment }}</td>
+    <td><code title="prev: {{ e.prev_hash }}">{{ e.hash[:12] }}…</code></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>

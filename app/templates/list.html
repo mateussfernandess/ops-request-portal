@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row">
+  <h1>Change requests</h1>
+  {% if can_create %}<a class="button" href="/requests/new">+ Novo pedido</a>{% endif %}
+</div>
+{% if requests %}
+<table>
+  <thead><tr><th>#</th><th>Título</th><th>Sistema</th><th>Risco</th><th>Status</th><th>Solicitante</th><th>Atualizado</th></tr></thead>
+  <tbody>
+  {% for r in requests %}
+  <tr>
+    <td>{{ r.id }}</td>
+    <td><a href="/requests/{{ r.id }}">{{ r.title }}</a></td>
+    <td>{{ r.system }}</td>
+    <td><span class="badge risk-{{ r.risk }}">{{ RISK_LABELS[r.risk] }}</span></td>
+    <td><span class="badge st-{{ r.status }}">{{ STATUS_LABELS[r.status] }}</span></td>
+    <td>{{ r.requester.full_name }}</td>
+    <td class="muted">{{ r.updated_at[:16].replace("T", " ") }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="muted">Nenhum pedido visível para o seu papel.</p>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row">
+  <h1>Auditoria global</h1>
+  {% if chain.valid %}
+  <span class="badge big st-approved">Cadeia íntegra · {{ chain.events_checked }} eventos</span>
+  {% else %}
+  <span class="badge big st-rejected">Cadeia QUEBRADA no evento {{ chain.broken_at_event_id }}</span>
+  {% endif %}
+</div>
+{% set show_request = True %}
+{% include "_events.html" %}
+{% endblock %}
