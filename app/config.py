@@ -28,3 +28,5 @@ class Settings:
     token_minutes: int = field(default_factory=lambda: int(os.getenv("OPS_TOKEN_MINUTES", "60")))
     pbkdf2_iterations: int = field(default_factory=lambda: int(os.getenv("OPS_PBKDF2_ITERATIONS", "390000")))
     cookie_secure: bool = field(default_factory=lambda: os.getenv("OPS_COOKIE_SECURE", "false").lower() == "true")
+    login_max_attempts: int = field(default_factory=lambda: int(os.getenv("OPS_LOGIN_MAX_ATTEMPTS", "5")))
+    login_window_seconds: int = field(default_factory=lambda: int(os.getenv("OPS_LOGIN_WINDOW_SECONDS", "300")))

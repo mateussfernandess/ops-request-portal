@@ -193,6 +193,7 @@ ops-request-portal/
 ## 🔒 Decisões de segurança
 
 - Nenhum segredo no código: `OPS_SECRET_KEY` vem do ambiente (sem ela, uma chave aleatória efêmera é gerada com aviso).
+- **Limite de tentativas de login** (web e `POST /api/auth/token`): depois de `OPS_LOGIN_MAX_ATTEMPTS` falhas (padrão 5) em `OPS_LOGIN_WINDOW_SECONDS` (padrão 300 s) para o mesmo IP + usuário, o login responde `429` com `Retry-After` — inclusive com a senha correta. Login bem-sucedido zera o contador. O contador fica em memória (uma instância); com vários workers, precisaria de um armazenamento compartilhado como Redis.
 - Erros de visibilidade retornam `404` (não `403`) para não revelar a existência de pedidos alheios.
 - Transições que falham não geram evento de auditoria; transições válidas gravam estado + evento na mesma transação.
 - Cookie de sessão `HttpOnly` + `SameSite=Strict` (mitiga CSRF nos formulários); `Secure` configurável via `OPS_COOKIE_SECURE`.

@@ -6,6 +6,7 @@ from fastapi.staticfiles import StaticFiles
 from app import api, web
 from app.config import Settings
 from app.db import make_sessionmaker
+from app.ratelimit import LoginRateLimiter
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -14,6 +15,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                   description="Change requests com RBAC, workflow de aprovação e auditoria imutável.")
     app.state.settings = settings
     app.state.SessionLocal = make_sessionmaker(settings.database_url)
+    app.state.login_limiter = LoginRateLimiter(settings.login_max_attempts, settings.login_window_seconds)
     app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
     app.include_router(api.router)
     app.include_router(web.router)
