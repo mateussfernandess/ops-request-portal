@@ -61,12 +61,12 @@ def test_validation(client, auth):
     assert r.status_code == 422
 
 
-def test_web_flow_submit_via_form(client):
-    client.post("/login", data={"username": "alice", "password": "senha-de-teste"})
-    r = client.post("/requests/new", data={"title": "Pedido via web", "system": "portal-demo", "risk": "low"},
-                    follow_redirects=False)
+def test_web_flow_submit_via_form(client, web_login, csrf):
+    web_login("alice")
+    r = client.post("/requests/new", data={"title": "Pedido via web", "system": "portal-demo", "risk": "low",
+                                           "csrf_token": csrf()}, follow_redirects=False)
     assert r.status_code == 303
     url = r.headers["location"]
     assert "Enviar para aprovação" in client.get(url).text
-    client.post(f"{url}/transition", data={"action": "submit"})
+    client.post(f"{url}/transition", data={"action": "submit", "csrf_token": csrf()})
     assert "Enviado" in client.get(url).text

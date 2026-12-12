@@ -21,6 +21,7 @@
   {% if error %}<p class="alert">{{ error }}</p>{% endif %}
   {% if actions %}
   <form method="post" action="/requests/{{ cr.id }}/transition">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <label>Comentário (obrigatório para rejeição) <textarea name="comment" rows="2" maxlength="2000"></textarea></label>
     <div class="actions">
       {% for t in actions %}<button name="action" value="{{ t.action }}" class="act-{{ t.action }}">{{ t.label }}</button>{% endfor %}

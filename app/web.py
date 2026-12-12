@@ -1,7 +1,9 @@
 """Interface web server-side (Jinja2). Autenticação por cookie HttpOnly com JWT."""
+import hmac
+import secrets
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, Form, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import select
@@ -15,7 +17,24 @@ from app.models import AuditEvent, Risk, Role, Status, User
 from app.security import create_access_token
 
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
+
+CSRF_COOKIE = "csrf_token"
+CSRF_FIELD = "csrf_token"
+
+
+def verify_csrf(request: Request, csrf_token: str = Form("")) -> None:
+    """Double-submit cookie: o campo oculto do formulário precisa bater com o cookie ``csrf_token``.
+
+    Um site de terceiros consegue fazer o navegador enviar o cookie, mas não consegue lê-lo
+    para preencher o campo do formulário.
+    """
+    cookie = request.cookies.get(CSRF_COOKIE, "")
+    if not cookie or not csrf_token or not hmac.compare_digest(cookie, csrf_token):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Token CSRF inválido ou ausente.")
+
+
 router = APIRouter(include_in_schema=False)
+CSRF = [Depends(verify_csrf)]
 
 STATUS_LABELS = {
     Status.DRAFT: "Rascunho", Status.SUBMITTED: "Enviado", Status.APPROVED: "Aprovado",
@@ -31,7 +50,16 @@ def _redirect(url: str) -> RedirectResponse:
 
 
 def _render(request: Request, name: str, user: User | None, status_code: int = 200, **ctx) -> HTMLResponse:
-    return templates.TemplateResponse(request, name, {"user": user, **ctx}, status_code=status_code)
+    token = request.cookies.get(CSRF_COOKIE)
+    new_token = token is None
+    if new_token:
+        token = secrets.token_urlsafe(32)
+    resp = templates.TemplateResponse(request, name, {"user": user, "csrf_token": token, **ctx},
+                                      status_code=status_code)
+    if new_token:
+        resp.set_cookie(CSRF_COOKIE, token, httponly=True, samesite="strict",
+                        secure=request.app.state.settings.cookie_secure)
+    return resp
 
 
 @router.get("/login")
@@ -41,7 +69,7 @@ def login_page(request: Request, user: User | None = Depends(get_optional_user))
     return _render(request, "login.html", None)
 
 
-@router.post("/login")
+@router.post("/login", dependencies=CSRF)
 def login_submit(request: Request, username: str = Form(...), password: str = Form(...),
                  db: Session = Depends(get_db)):
     try:
@@ -59,7 +87,7 @@ def login_submit(request: Request, username: str = Form(...), password: str = Fo
     return resp
 
 
-@router.post("/logout")
+@router.post("/logout", dependencies=CSRF)
 def logout():
     resp = _redirect("/login")
     resp.delete_cookie(COOKIE_NAME)
@@ -83,7 +111,7 @@ def new_form(request: Request, user: User | None = Depends(get_optional_user)):
     return _render(request, "new.html", user)
 
 
-@router.post("/requests/new")
+@router.post("/requests/new", dependencies=CSRF)
 def new_submit(request: Request, title: str = Form(...), system: str = Form(...), risk: str = Form("low"),
                description: str = Form(""), user: User | None = Depends(get_optional_user),
                db: Session = Depends(get_db)):
@@ -113,7 +141,7 @@ def detail(request: Request, request_id: int, user: User | None = Depends(get_op
                    actions=workflow.available_actions(user, cr))
 
 
-@router.post("/requests/{request_id}/transition")
+@router.post("/requests/{request_id}/transition", dependencies=CSRF)
 def do_transition(request: Request, request_id: int, action: str = Form(...), comment: str = Form(""),
                   user: User | None = Depends(get_optional_user), db: Session = Depends(get_db)):
     if not user:

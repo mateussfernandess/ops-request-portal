@@ -46,6 +46,28 @@ def new_request(client, auth):
     return _create
 
 
+@pytest.fixture
+def csrf(client):
+    """Abre /login para receber o cookie CSRF e devolve o token a ser enviado nos formulários."""
+    def _token() -> str:
+        token = client.cookies.get("csrf_token")
+        if not token:
+            client.get("/login")
+            token = client.cookies.get("csrf_token")
+        return token
+
+    return _token
+
+
+@pytest.fixture
+def web_login(client, csrf):
+    def _login(username: str, **kwargs):
+        return client.post("/login", data={"username": username, "password": PASSWORD, "csrf_token": csrf()},
+                           **kwargs)
+
+    return _login
+
+
 def act(client, auth, user, rid, action, comment=""):
     return client.post(f"/api/requests/{rid}/transitions", json={"action": action, "comment": comment},
                        headers=auth(user))

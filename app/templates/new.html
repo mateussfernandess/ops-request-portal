@@ -4,6 +4,7 @@
   <h1>Novo change request</h1>
   {% if error %}<p class="alert">{{ error }}</p>{% endif %}
   <form method="post" action="/requests/new">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <label>Título <input name="title" required minlength="3" maxlength="200"></label>
     <label>Sistema afetado <input name="system" required minlength="2" maxlength="100" placeholder="ex.: gateway-pagamentos-demo"></label>
     <label>Risco
