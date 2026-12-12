@@ -193,6 +193,7 @@ ops-request-portal/
 ## 🔒 Decisões de segurança
 
 - Nenhum segredo no código: `OPS_SECRET_KEY` vem do ambiente (sem ela, uma chave aleatória efêmera é gerada com aviso).
+- **Limite de tentativas de login** (web e `POST /api/auth/token`): depois de `OPS_LOGIN_MAX_ATTEMPTS` falhas (padrão 5) em `OPS_LOGIN_WINDOW_SECONDS` (padrão 300 s) para o mesmo IP + usuário, o login responde `429` com `Retry-After` — inclusive com a senha correta. Login bem-sucedido zera o contador. O contador fica em memória (uma instância); com vários workers, precisaria de um armazenamento compartilhado como Redis.
 - Erros de visibilidade retornam `404` (não `403`) para não revelar a existência de pedidos alheios.
 - Transições que falham não geram evento de auditoria; transições válidas gravam estado + evento na mesma transação.
 - Cookie de sessão `HttpOnly` + `SameSite=Strict`; `Secure` configurável via `OPS_COOKIE_SECURE`.
@@ -203,7 +204,6 @@ ops-request-portal/
 ## 🧭 Próximos passos
 
 - [ ] Migrações com Alembic e suporte a PostgreSQL (triggers equivalentes em PL/pgSQL).
-- [ ] Token CSRF explícito nos formulários e rate limiting no login.
 - [ ] Janela de mudança (início/fim), categorias (padrão/normal/emergencial) e aprovação múltipla para risco alto.
 - [ ] Ancoragem periódica do último hash da auditoria em armazenamento externo (WORM) para detectar truncamento da cauda.
 - [ ] Notificações (e-mail/webhook) a cada transição.

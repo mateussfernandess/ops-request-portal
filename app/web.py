@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import audit, workflow
-from app.api import authenticate
+from app.api import LoginBlocked, authenticate_limited, too_many_attempts_message
 from app.db import get_db
 from app.deps import COOKIE_NAME, get_optional_user
 from app.models import AuditEvent, Risk, Role, Status, User
@@ -72,7 +72,12 @@ def login_page(request: Request, user: User | None = Depends(get_optional_user))
 @router.post("/login", dependencies=CSRF)
 def login_submit(request: Request, username: str = Form(...), password: str = Form(...),
                  db: Session = Depends(get_db)):
-    user = authenticate(db, username, password)
+    try:
+        user = authenticate_limited(request, db, username, password)
+    except LoginBlocked as e:
+        resp = _render(request, "login.html", None, 429, error=too_many_attempts_message(e.retry_after))
+        resp.headers["Retry-After"] = str(e.retry_after)
+        return resp
     if not user:
         return _render(request, "login.html", None, 401, error="Usuário ou senha inválidos")
     s = request.app.state.settings

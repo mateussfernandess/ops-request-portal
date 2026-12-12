@@ -25,9 +25,40 @@ def authenticate(db: Session, username: str, password: str) -> User | None:
     return None
 
 
+class LoginBlocked(Exception):
+    def __init__(self, retry_after: int):
+        self.retry_after = retry_after
+
+
+def authenticate_limited(request: Request, db: Session, username: str, password: str) -> User | None:
+    """``authenticate`` com limite de tentativas por IP + usuário (levanta ``LoginBlocked``).
+
+    Enquanto bloqueado, nem a senha correta é aceita, e o hash PBKDF2 não é calculado.
+    """
+    limiter = request.app.state.login_limiter
+    ip = request.client.host if request.client else "desconhecido"
+    wait = limiter.retry_after(ip, username)
+    if wait:
+        raise LoginBlocked(wait)
+    user = authenticate(db, username, password)
+    if user:
+        limiter.reset(ip, username)
+    else:
+        limiter.register_failure(ip, username)
+    return user
+
+
+def too_many_attempts_message(retry_after: int) -> str:
+    return f"Muitas tentativas de login. Tente novamente em {retry_after} segundos."
+
+
 @router.post("/auth/token", response_model=Token)
 def login(request: Request, form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
-    user = authenticate(db, form.username, form.password)
+    try:
+        user = authenticate_limited(request, db, form.username, form.password)
+    except LoginBlocked as e:
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, too_many_attempts_message(e.retry_after),
+                            headers={"Retry-After": str(e.retry_after)})
     if not user:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Usuário ou senha inválidos")
     s = request.app.state.settings
