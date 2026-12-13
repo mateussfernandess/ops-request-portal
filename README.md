@@ -1,8 +1,25 @@
-# 🛠️ ops-request-portal
+# 🛠️ Ops Request Portal — o "pode subir" sai do chat e vira trilha de auditoria
 
-Portal de **change requests** (pedidos de mudança em operações de TI) com **controle de acesso por papel (RBAC)**, **fluxo de aprovação** com máquina de estados validada, **segregação de funções** e **trilha de auditoria imutável** com hash encadeado.
+> [!WARNING]
+> **Demo de portfólio.** Usuários, sistemas e pedidos são **fictícios**, gerados por `scripts/seed.py`. As credenciais de seed (usuários `alice`, `bruno`, `carla`, `diego`, `erin`, com a senha padrão `demo123` de `OPS_SEED_PASSWORD`) e os valores do `.env.example` servem **só para rodar localmente**. Não use este projeto como está em produção.
 
-> Projeto de portfólio. Todos os usuários, sistemas e pedidos são **fictícios**, gerados por script.
+Mudança em produção costuma ser aprovada no lugar errado: uma mensagem no chat, um "ok" perdido numa thread de e-mail, uma planilha que alguém atualiza quando lembra. Funciona até o dia em que um número muda no painel, um job deixa de rodar ou uma auditoria pergunta **quem aprovou aquilo**. Aí a resposta está espalhada em três ferramentas, se ainda estiver em alguma. Para quem cuida de dados e de operação comercial, é o problema de sempre: o número mudou, mas ninguém sabe quando, por quê nem com autorização de quem.
+
+Este portal dá um caminho único para a mudança: alguém **pede**, outra pessoa **decide**, alguém **implementa**. Cada passo vira um evento numa trilha que não dá para editar sem deixar rastro.
+
+![Lista de pedidos de mudança vista pela admin: título, sistema, risco, status e solicitante (dados fictícios)](docs/interface-lista.png)
+
+![Detalhe de um pedido implementado: Bruno pediu, Carla aprovou, Erin implementou, e cada evento tem seu hash na trilha de auditoria](docs/interface-detalhe.png)
+
+<sub>Telas da interface rodando localmente com o seed fictício, logada como a admin de demonstração. A página **Auditoria** mostra a trilha global com o selo "Cadeia íntegra".</sub>
+
+### 🧭 Decisões de arquitetura
+
+- **A regra mora num lugar só.** Toda transição passa por `workflow.py`. Interface web, API e o próprio seed usam o mesmo caminho, então não existe "atalho pela API" que pule uma aprovação.
+- **Segregação de funções no código, não na boa vontade.** Quem pediu não aprova nem rejeita o próprio pedido, nem mesmo o admin.
+- **Uma auditoria que acusa adulteração.** Os eventos são append-only em três camadas (ORM, trigger no banco e hash SHA-256 encadeado), e `GET /api/audit/verify` aponta o primeiro evento alterado. O limite é conhecido: apagar só os últimos eventos não quebra a cadeia, e a correção está nos próximos passos.
+- **SQLite e Jinja de propósito.** A demo sobe com um comando, sem Docker nem build de frontend. O custo dessa escolha, triggers específicos do SQLite, está assumido nos próximos passos (Alembic + PostgreSQL).
+- **Não revelar o que não é seu.** Pedido fora da visibilidade de quem consulta responde `404`, não `403`.
 
 ---
 
@@ -24,7 +41,7 @@ Portal de **change requests** (pedidos de mudança em operações de TI) com **c
   2. **triggers SQLite** bloqueiam `UPDATE`/`DELETE` mesmo com SQL cru;
   3. **hash encadeado SHA-256** (`hash = sha256(prev_hash + evento)`) — `GET /api/audit/verify` recalcula a cadeia e aponta o primeiro evento adulterado.
 - 🖥️ **Interface web** leve (Jinja2 + CSS, sem build de frontend) e **API REST** documentada em `/docs` (OpenAPI).
-- 🧪 **29 testes** pytest cobrindo autenticação, permissões, transições e auditoria.
+- 🧪 **41 testes** pytest cobrindo autenticação, permissões, transições, auditoria, CSRF e limite de tentativas de login.
 
 ---
 
@@ -154,10 +171,11 @@ pytest -q
 
 | Arquivo | O que cobre |
 |---|---|
-| `tests/test_auth.py` | login JWT, senha errada, token inválido, hash de senha, cookie `HttpOnly` |
+| `tests/test_auth.py` | login JWT, senha errada, token inválido, hash de senha, cookie `HttpOnly`, token CSRF (ausente, forjado, válido) |
 | `tests/test_permissions.py` | visibilidade por papel, criação, segregação de funções, endpoints só-admin |
 | `tests/test_workflow.py` | caminho feliz, rejeição com comentário, transições inválidas, estado terminal, edição só em rascunho, fluxo web |
 | `tests/test_audit.py` | evento por mudança, falhas não auditadas, encadeamento de hash, bloqueio ORM e via trigger, detecção de adulteração |
+| `tests/test_rate_limit.py` | bloqueio após N falhas (API e web), bloqueio por usuário, reset após sucesso, janela de tempo |
 
 Cada teste usa um banco SQLite isolado em diretório temporário.
 
@@ -183,6 +201,7 @@ ops-request-portal/
 │   └── static/style.css
 ├── scripts/seed.py      # gerador de dados sintéticos
 ├── tests/               # pytest + TestClient
+├── docs/                # screenshots da interface usadas no README
 ├── .env.example
 ├── requirements.txt / requirements-dev.txt
 └── LICENSE
