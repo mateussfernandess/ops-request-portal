@@ -41,7 +41,7 @@ Este portal dá um caminho único para a mudança: alguém **pede**, outra pesso
   2. **triggers SQLite** bloqueiam `UPDATE`/`DELETE` mesmo com SQL cru;
   3. **hash encadeado SHA-256** (`hash = sha256(prev_hash + evento)`) — `GET /api/audit/verify` recalcula a cadeia e aponta o primeiro evento adulterado.
 - 🖥️ **Interface web** leve (Jinja2 + CSS, sem build de frontend) e **API REST** documentada em `/docs` (OpenAPI).
-- 🧪 **41 testes** pytest cobrindo autenticação, permissões, transições, auditoria, CSRF e limite de tentativas de login.
+- 🧪 **48 testes** pytest cobrindo autenticação, permissões, transições, auditoria, CSRF, limite de tentativas de login e cabeçalhos de segurança.
 
 ---
 
@@ -176,6 +176,7 @@ pytest -q
 | `tests/test_workflow.py` | caminho feliz, rejeição com comentário, transições inválidas, estado terminal, edição só em rascunho, fluxo web |
 | `tests/test_audit.py` | evento por mudança, falhas não auditadas, encadeamento de hash, bloqueio ORM e via trigger, detecção de adulteração |
 | `tests/test_rate_limit.py` | bloqueio após N falhas (API e web), bloqueio por usuário, reset após sucesso, janela de tempo |
+| `tests/test_security_headers.py` | cabeçalhos anti-clickjacking e `nosniff` em páginas, API, estáticos, redirecionamentos e erros |
 
 Cada teste usa um banco SQLite isolado em diretório temporário.
 
@@ -217,6 +218,7 @@ ops-request-portal/
 - Transições que falham não geram evento de auditoria; transições válidas gravam estado + evento na mesma transação.
 - Cookie de sessão `HttpOnly` + `SameSite=Strict`; `Secure` configurável via `OPS_COOKIE_SECURE`.
 - **Token CSRF** (double-submit cookie) em todos os formulários web (`/login`, `/logout`, criação e transições): cada página define o cookie `csrf_token` e repete o valor num campo oculto; `POST` sem o campo ou com valor diferente do cookie retorna `403`. A API JSON não usa cookie (só `Bearer`), por isso não precisa do token.
+- **Cabeçalhos de segurança** em todas as respostas (`app/main.py`): `X-Frame-Options: DENY` e `Content-Security-Policy: frame-ancestors 'none'` impedem que outro site carregue o portal num iframe e induza cliques em "Aprovar" (clickjacking); `X-Content-Type-Options: nosniff` e `Referrer-Policy: same-origin` completam. Não há CSP completa porque o Swagger UI em `/docs` carrega scripts de CDN.
 
 ---
 
