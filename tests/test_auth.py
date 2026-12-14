@@ -16,6 +16,27 @@ def test_requires_authentication(client):
     assert client.get("/api/me", headers={"Authorization": "Bearer token-invalido"}).status_code == 401
 
 
+def test_unknown_user_costs_the_same_pbkdf2_as_wrong_password(client, monkeypatch):
+    """Contra enumeração de usuários pelo tempo: usuário inexistente também roda o PBKDF2."""
+    import hashlib
+
+    from app import security
+
+    security._dummy_hash(1000)  # aquece o cache para contar só a verificação
+    real, calls = hashlib.pbkdf2_hmac, []
+
+    def spy(name, password, salt, iterations, *args):
+        calls.append(iterations)
+        return real(name, password, salt, iterations, *args)
+
+    monkeypatch.setattr(hashlib, "pbkdf2_hmac", spy)
+    for username in ("nao-existe", "carla"):
+        calls.clear()
+        r = client.post("/api/auth/token", data={"username": username, "password": "errada"})
+        assert r.status_code == 401
+        assert calls == [1000], username
+
+
 def test_password_is_hashed(app):
     from sqlalchemy import select
 

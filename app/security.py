@@ -1,8 +1,10 @@
 """Hash de senha (PBKDF2-SHA256, stdlib) e tokens JWT (HS256)."""
 import base64
+import functools
 import hashlib
 import hmac
 import os
+import secrets
 from datetime import datetime, timedelta, timezone
 
 import jwt
@@ -26,6 +28,20 @@ def verify_password(password: str, stored: str) -> bool:
         return False
     digest = hashlib.pbkdf2_hmac("sha256", password.encode(), base64.b64decode(salt_b64), int(iterations))
     return hmac.compare_digest(digest, base64.b64decode(digest_b64))
+
+
+@functools.lru_cache(maxsize=4)
+def _dummy_hash(iterations: int) -> str:
+    return hash_password(secrets.token_urlsafe(16), iterations)
+
+
+def burn_password_check(password: str, iterations: int) -> None:
+    """Gasta o mesmo PBKDF2 de uma verificação real, para usuário inexistente.
+
+    Sem isso, o login de um usuário que não existe responde bem mais rápido, e o tempo
+    de resposta revela quais nomes de usuário são válidos.
+    """
+    verify_password(password, _dummy_hash(iterations))
 
 
 def create_access_token(username: str, role: str, secret: str, minutes: int) -> str:

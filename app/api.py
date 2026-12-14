@@ -9,7 +9,7 @@ from app.db import get_db
 from app.deps import get_current_user, require_roles
 from app.models import AuditEvent, Role, User
 from app.schemas import AuditOut, RequestCreate, RequestOut, RequestUpdate, Token, TransitionIn, UserOut
-from app.security import create_access_token, verify_password
+from app.security import burn_password_check, create_access_token, verify_password
 
 router = APIRouter(prefix="/api")
 
@@ -18,11 +18,13 @@ def _raise(e: workflow.WorkflowError):
     raise HTTPException(e.status_code, e.message)
 
 
-def authenticate(db: Session, username: str, password: str) -> User | None:
+def authenticate(db: Session, username: str, password: str, iterations: int = 390000) -> User | None:
+    """``iterations`` é o custo do PBKDF2 gasto quando o usuário não existe (tempo constante)."""
     user = db.scalar(select(User).where(User.username == username))
-    if user and verify_password(password, user.password_hash):
-        return user
-    return None
+    if user is None:
+        burn_password_check(password, iterations)
+        return None
+    return user if verify_password(password, user.password_hash) else None
 
 
 class LoginBlocked(Exception):
@@ -40,7 +42,7 @@ def authenticate_limited(request: Request, db: Session, username: str, password:
     wait = limiter.retry_after(ip, username)
     if wait:
         raise LoginBlocked(wait)
-    user = authenticate(db, username, password)
+    user = authenticate(db, username, password, request.app.state.settings.pbkdf2_iterations)
     if user:
         limiter.reset(ip, username)
     else:
