@@ -64,6 +64,29 @@ def test_web_forms_require_csrf_after_login(client, web_login, csrf):
     assert client.post("/logout", data={"csrf_token": csrf()}, follow_redirects=False).status_code == 303
 
 
+def test_csrf_token_rotates_on_login_and_logout(client, web_login, csrf):
+    antes = csrf()
+    assert web_login("alice", follow_redirects=False).status_code == 303
+    depois = client.cookies.get("csrf_token")
+    assert depois and depois != antes
+    # o token de antes do login não vale mais para a sessão autenticada
+    r = client.post("/requests/new", data={"title": "Token antigo", "system": "portal-demo", "risk": "low",
+                                           "csrf_token": antes}, follow_redirects=False)
+    assert r.status_code == 403
+    # o token novo funciona e aparece nos formulários
+    assert f'value="{depois}"' in client.get("/requests/new").text
+    assert client.post("/logout", data={"csrf_token": depois}, follow_redirects=False).status_code == 303
+    assert "csrf_token" not in client.cookies
+    client.get("/login")
+    assert client.cookies.get("csrf_token") not in (None, antes, depois)
+
+
+def test_failed_login_keeps_csrf_token(client, csrf):
+    antes = csrf()
+    r = client.post("/login", data={"username": "alice", "password": "errada", "csrf_token": antes})
+    assert r.status_code == 401 and client.cookies.get("csrf_token") == antes
+
+
 def test_api_is_not_affected_by_csrf(client):
     r = client.post("/api/auth/token", data={"username": "carla", "password": "senha-de-teste"})
     assert r.status_code == 200
