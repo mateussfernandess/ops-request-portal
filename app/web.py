@@ -49,6 +49,11 @@ def _redirect(url: str) -> RedirectResponse:
     return RedirectResponse(url, status_code=303)
 
 
+def _set_csrf_cookie(request: Request, resp, token: str) -> None:
+    resp.set_cookie(CSRF_COOKIE, token, httponly=True, samesite="strict",
+                    secure=request.app.state.settings.cookie_secure)
+
+
 def _render(request: Request, name: str, user: User | None, status_code: int = 200, **ctx) -> HTMLResponse:
     token = request.cookies.get(CSRF_COOKIE)
     new_token = token is None
@@ -57,8 +62,7 @@ def _render(request: Request, name: str, user: User | None, status_code: int = 2
     resp = templates.TemplateResponse(request, name, {"user": user, "csrf_token": token, **ctx},
                                       status_code=status_code)
     if new_token:
-        resp.set_cookie(CSRF_COOKIE, token, httponly=True, samesite="strict",
-                        secure=request.app.state.settings.cookie_secure)
+        _set_csrf_cookie(request, resp, token)
     return resp
 
 
@@ -84,6 +88,9 @@ def login_submit(request: Request, username: str = Form(...), password: str = Fo
     resp = _redirect("/")
     resp.set_cookie(COOKIE_NAME, create_access_token(user.username, user.role, s.secret_key, s.token_minutes),
                     httponly=True, samesite="strict", secure=s.cookie_secure, max_age=s.token_minutes * 60)
+    # Token CSRF novo ao autenticar: um token plantado antes do login (ex.: cookie definido
+    # por um subdomínio) deixa de valer para a sessão autenticada.
+    _set_csrf_cookie(request, resp, secrets.token_urlsafe(32))
     return resp
 
 
@@ -91,6 +98,7 @@ def login_submit(request: Request, username: str = Form(...), password: str = Fo
 def logout():
     resp = _redirect("/login")
     resp.delete_cookie(COOKIE_NAME)
+    resp.delete_cookie(CSRF_COOKIE)  # a página de login emite um token novo
     return resp
 
 
