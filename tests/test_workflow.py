@@ -70,3 +70,35 @@ def test_web_flow_submit_via_form(client, web_login, csrf):
     assert "Enviar para aprovação" in client.get(url).text
     client.post(f"{url}/transition", data={"action": "submit", "csrf_token": csrf()})
     assert "Enviado" in client.get(url).text
+
+
+def test_web_form_enforces_api_length_limits(client, auth, web_login, csrf):
+    """O maxlength do HTML pode ser ignorado; o servidor aplica os mesmos limites da API."""
+    web_login("alice")
+    base = {"title": "Pedido via web", "system": "portal-demo", "risk": "low"}
+    for field, size in [("title", 201), ("system", 101), ("description", 5001)]:
+        r = client.post("/requests/new", data={**base, field: "x" * size, "csrf_token": csrf()},
+                        follow_redirects=False)
+        assert r.status_code == 422, field
+        assert "até 5000" in r.text
+    assert client.get("/api/requests", headers=auth("alice")).json() == []
+
+    r = client.post("/requests/new", data={**base, "title": "t" * 200, "system": "s" * 100,
+                                           "description": "d" * 5000, "csrf_token": csrf()},
+                    follow_redirects=False)
+    assert r.status_code == 303
+
+
+def test_web_transition_rejects_comment_over_api_limit(client, auth, web_login, csrf, new_request):
+    rid = new_request("alice")
+    web_login("alice")
+    r = client.post(f"/requests/{rid}/transition", data={"action": "submit", "comment": "c" * 2001,
+                                                         "csrf_token": csrf()})
+    assert "Comentário muito longo" in r.text
+    assert status_of(client, auth, rid) == "draft"
+    events = client.get(f"/api/requests/{rid}/audit", headers=auth("alice")).json()
+    assert [e["action"] for e in events] == ["create"]
+
+    client.post(f"/requests/{rid}/transition", data={"action": "submit", "comment": "c" * 2000,
+                                                     "csrf_token": csrf()})
+    assert status_of(client, auth, rid) == "submitted"
