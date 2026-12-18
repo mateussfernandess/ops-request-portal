@@ -6,6 +6,7 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
+from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -14,6 +15,7 @@ from app.api import LoginBlocked, authenticate_limited, too_many_attempts_messag
 from app.db import get_db
 from app.deps import COOKIE_NAME, get_optional_user
 from app.models import AuditEvent, Risk, Role, Status, User
+from app.schemas import RequestCreate, TransitionIn
 from app.security import create_access_token
 
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
@@ -117,11 +119,16 @@ def new_submit(request: Request, title: str = Form(...), system: str = Form(...)
                db: Session = Depends(get_db)):
     if not user:
         return _redirect("/login")
-    if risk not in {r.value for r in Risk} or len(title.strip()) < 3 or len(system.strip()) < 2:
-        return _render(request, "new.html", user, 422, error="Preencha título (3+), sistema (2+) e risco válido.")
+    # Mesmas regras da API (RequestCreate): o maxlength do HTML é só conveniência e pode ser ignorado.
     try:
-        cr = workflow.create_request(db, user, title=title.strip(), description=description.strip(),
-                                     system=system.strip(), risk=risk)
+        body = RequestCreate(title=title.strip(), description=description.strip(), system=system.strip(), risk=risk)
+    except ValidationError:
+        return _render(request, "new.html", user, 422,
+                       error="Preencha título (3 a 200 caracteres), sistema (2 a 100), "
+                             "descrição (até 5000) e risco válido.")
+    try:
+        cr = workflow.create_request(db, user, title=body.title, description=body.description,
+                                     system=body.system, risk=body.risk.value)
     except workflow.WorkflowError as e:
         return _render(request, "error.html", user, e.status_code, message=e.message)
     return _redirect(f"/requests/{cr.id}")
@@ -147,8 +154,12 @@ def do_transition(request: Request, request_id: int, action: str = Form(...), co
     if not user:
         return _redirect("/login")
     try:
+        body = TransitionIn(action=action, comment=comment.strip())
+    except ValidationError:
+        return detail(request, request_id, user, db, error="Comentário muito longo (máximo de 2000 caracteres).")
+    try:
         cr = workflow.get_visible(db, user, request_id)
-        workflow.apply_transition(db, user, cr, action, comment.strip())
+        workflow.apply_transition(db, user, cr, body.action, body.comment)
     except workflow.WorkflowError as e:
         return detail(request, request_id, user, db, error=e.message)
     return _redirect(f"/requests/{request_id}")
