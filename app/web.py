@@ -128,8 +128,14 @@ def new_submit(request: Request, title: str = Form(...), system: str = Form(...)
 
 
 @router.get("/requests/{request_id}")
-def detail(request: Request, request_id: int, user: User | None = Depends(get_optional_user),
-           db: Session = Depends(get_db), error: str | None = None):
+def detail_page(request: Request, request_id: int, user: User | None = Depends(get_optional_user),
+                db: Session = Depends(get_db)):
+    return detail(request, request_id, user, db)
+
+
+def detail(request: Request, request_id: int, user: User | None, db: Session, error: str | None = None):
+    """Monta a página de detalhe. ``error`` só vem do servidor (ex.: transição recusada),
+    nunca da query string: senão um link forjado exibiria qualquer texto como alerta do portal."""
     if not user:
         return _redirect("/login")
     try:
