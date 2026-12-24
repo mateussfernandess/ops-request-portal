@@ -214,6 +214,7 @@ ops-request-portal/
 - Nenhum segredo no código: `OPS_SECRET_KEY` vem do ambiente (sem ela, uma chave aleatória efêmera é gerada com aviso).
 - **Limite de tentativas de login** (web e `POST /api/auth/token`): depois de `OPS_LOGIN_MAX_ATTEMPTS` falhas (padrão 5) em `OPS_LOGIN_WINDOW_SECONDS` (padrão 300 s) para o mesmo IP + usuário, o login responde `429` com `Retry-After` — inclusive com a senha correta. Login bem-sucedido zera o contador. O contador fica em memória (uma instância); com vários workers, precisaria de um armazenamento compartilhado como Redis.
 - Erros de visibilidade retornam `404` (não `403`) para não revelar a existência de pedidos alheios.
+- Mensagens de erro da interface só vêm do servidor: `GET /requests/{id}?error=...` ignora o parâmetro, para que um link forjado não exiba texto arbitrário como alerta do portal (coberto por `tests/test_detail_error_param.py`).
 - Transições que falham não geram evento de auditoria; transições válidas gravam estado + evento na mesma transação.
 - Cookie de sessão `HttpOnly` + `SameSite=Strict`; `Secure` configurável via `OPS_COOKIE_SECURE`.
 - **Token CSRF** (double-submit cookie) em todos os formulários web (`/login`, `/logout`, criação e transições): cada página define o cookie `csrf_token` e repete o valor num campo oculto; `POST` sem o campo ou com valor diferente do cookie retorna `403`. A API JSON não usa cookie (só `Bearer`), por isso não precisa do token.
